@@ -35,13 +35,13 @@ st._home_set_page_config(page_title="Meus Agentes IA", page_icon="✨", layout="
 st.set_page_config = lambda *a, **k: None
 
 PLATAFORMAS = {
-    "super": {"arquivo": "super_agente.py", "emoji": "🤖", "nome": "Super Agente IA",
+    "super": {"arquivo": "super_agente.py", "procura": ["super_agente", "superagente", "super-agente"], "emoji": "🤖", "nome": "Super Agente IA",
               "desc": "23 especialistas de IA num só lugar: concursos, investimentos, saúde, direito, negócios, autoconhecimento e muito mais.",
               "tag": "23 agentes", "cor": "linear-gradient(135deg,#6366F1,#8B5CF6)"},
-    "n8n": {"arquivo": "n8n_facil.py", "emoji": "⚡", "nome": "n8n Fácil",
+    "n8n": {"arquivo": "n8n_facil.py", "procura": ["n8n_facil", "n8nfacil", "n8n-facil", "n8n"], "emoji": "⚡", "nome": "n8n Fácil",
             "desc": "Seu servidor de automações comandado por conversa: WhatsApp, Telegram, e-mail, planilhas e vendas no automático.",
             "tag": "Automações", "cor": "linear-gradient(135deg,#EC4899,#F97316)"},
-    "videos": {"arquivo": "appvideos.py", "emoji": "🎬", "nome": "Estúdio de Vídeos",
+    "videos": {"arquivo": "appvideos.py", "procura": ["appvideos", "app_videos", "estudio", "studio", "video"], "emoji": "🎬", "nome": "Estúdio de Vídeos",
                "desc": "Vídeos de publicidade com IA: roteiro, cenas, narração, música e legendas prontos em minutos.",
                "tag": "Vídeos com IA", "cor": "linear-gradient(135deg,#0EA5E9,#22C55E)"},
     "jogos": {"arquivo": None, "emoji": "🎮", "nome": "Jogos", "desc": "Diversão e desafios com inteligência artificial.",
@@ -108,8 +108,29 @@ def _compilar(caminho, mtime):
     return compile(texto, caminho, "exec")
 
 
+def achar_arquivo(plat):
+    """Procura o arquivo da plataforma na pasta do app (e subpastas), aceitando nomes parecidos."""
+    P = PLATAFORMAS[plat]
+    exato = PASTA / P["arquivo"]
+    if exato.exists():
+        return exato
+    candidatos = [c for c in PASTA.rglob("*.py") if c.resolve() != Path(__file__).resolve() and ".git" not in c.parts]
+    for chave in P.get("procura", []):
+        for c in candidatos:
+            if chave in c.name.lower().replace(" ", "_"):
+                return c
+    return None
+
+
 def rodar(plat):
-    caminho = str(PASTA / PLATAFORMAS[plat]["arquivo"])
+    arq = achar_arquivo(plat)
+    if arq is None:
+        nomes = sorted(c.name for c in PASTA.rglob("*.py") if ".git" not in c.parts)
+        st.error(f"Não encontrei o arquivo **{PLATAFORMAS[plat]['arquivo']}** no repositório do GitHub.")
+        st.markdown("Coloque esse arquivo **na mesma pasta do `home.py`**, com exatamente esse nome, e recarregue a página.  \n"
+                    "Arquivos .py que encontrei: " + (", ".join(f"`{n}`" for n in nomes) or "nenhum"))
+        st.stop()
+    caminho = str(arq)
     codigo = _compilar(caminho, os.path.getmtime(caminho))
     exec(codigo, {"__name__": "__main__", "__file__": caminho})
 
@@ -207,6 +228,9 @@ div.st-key-h_barra .stButton > button p, div.st-key-h_barra p, div.st-key-h_barr
 .st-key-h_barra .h-onde {color:#fff !important; font-weight:800; font-size:1em; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 /* no celular, a barra fica abaixo do cabeçalho do Streamlit (senão o botão não recebe o toque) */
 @media (max-width:640px){ .st-key-h_barra {margin-top:3.2rem;} }
+/* dentro da Home, as plataformas não mostram o botão "Compartilhe e ganhe" */
+.ma-divulga, .divulga-btn, .divulga-txt {display:none !important;}
+[data-testid="stElementContainer"]:has(.ma-divulga), [data-testid="stElementContainer"]:has(.divulga-btn) {display:none !important;}
 </style>"""
 
 GUIA_CHAVE = """<div class="ma-chave">
@@ -255,7 +279,6 @@ def chave_valida(chave):
 # ══════════════════════════════════════════════════════════════════════════
 if not S.h_chave:
     st.markdown(CSS_HOME, unsafe_allow_html=True)
-    divulga()
     marca()
     st.markdown('<div class="h-hero"><h1>Sua equipe de <span>Inteligência Artificial</span>, num só lugar.</h1>'
                 '<p>Agentes especialistas, automações no WhatsApp e vídeos de publicidade — tudo com uma única entrada.</p>'
@@ -313,7 +336,6 @@ if S.h_plat:
 # ══════════════════════════════════════════════════════════════════════════
 S.pop("h_aberta", None)
 st.markdown(CSS_HOME, unsafe_allow_html=True)
-divulga()
 c1, c2 = st.columns([5, 1], vertical_alignment="center")
 with c1:
     marca()
